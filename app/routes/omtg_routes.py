@@ -5,6 +5,7 @@ This module defines the API endpoints for the OMTG Designer backend.
 from flask import Blueprint, request, Response, send_file
 from io import BytesIO
 import json
+import traceback
 
 from app.services.omtg2sql_service import OMTG2SQLService
 from app.services.omtg2postgis_service import OMTG2PostgisService
@@ -70,8 +71,11 @@ def omtg2postgis():
             download_name='OMTG-Postgis.zip'
         )
     except Exception as e:
+        # Add detailed error logging
+        error_details = traceback.format_exc()
+        print(f"Error in omtg2postgis: {str(e)}\n{error_details}")
         # Return any errors with a 500 status code
-        return str(e), 500
+        return f"Error: {str(e)}\n\nStack trace: {error_details}", 500
 
 @bp.route('/XMLImporter', methods=['POST'])
 def xml_importer():

@@ -26,8 +26,8 @@ class ZipUtil:
         
         Args:
             ddl_sw (StringIO): StringIO object containing DDL SQL
-            static_sw (StringIO): StringIO object containing static constraints SQL
-            dynamic_sw (StringIO): StringIO object containing dynamic constraints SQL
+            static_sw (StringIO): StringIO object containing static constraints SQL, can be None
+            dynamic_sw (StringIO): StringIO object containing dynamic constraints SQL, can be None
             
         Returns:
             bytes: The ZIP file as bytes
@@ -38,17 +38,25 @@ class ZipUtil:
         # Create a ZIP file
         with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
             # Add the SQL scripts to the ZIP file
-            zip_file.writestr('DDL.sql', ddl_sw.getvalue())
-            zip_file.writestr('static_constraints.sql', static_sw.getvalue())
-            zip_file.writestr('dynamic_constraints.sql', dynamic_sw.getvalue())
+            if ddl_sw is not None:
+                zip_file.writestr('DDL.sql', ddl_sw.getvalue())
+            
+            if static_sw is not None:
+                zip_file.writestr('static_constraints.sql', static_sw.getvalue())
+            
+            if dynamic_sw is not None:
+                zip_file.writestr('dynamic_constraints.sql', dynamic_sw.getvalue())
         
         # Get the ZIP file as bytes
         zip_bytes = zip_buffer.getvalue()
         
         # Close the StringIO objects
-        ddl_sw.close()
-        static_sw.close()
-        dynamic_sw.close()
+        if ddl_sw is not None:
+            ddl_sw.close()
+        if static_sw is not None:
+            static_sw.close()
+        if dynamic_sw is not None:
+            dynamic_sw.close()
         zip_buffer.close()
         
         return zip_bytes
