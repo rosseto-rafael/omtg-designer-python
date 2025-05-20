@@ -28,7 +28,6 @@ The application follows a layered architecture:
 - Flask-CORS
 - defusedxml
 - xmlschema
-- lxml
 
 ## Installation
 
