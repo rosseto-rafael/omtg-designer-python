@@ -5,7 +5,7 @@ This module provides functionality to parse XML documents into OMT-G model objec
 from defusedxml import ElementTree as ET
 from io import StringIO
 
-from app.models.omtg import (
+from app.models import (
     OMTGAttribute, 
     OMTGClass, 
     OMTGSchema,

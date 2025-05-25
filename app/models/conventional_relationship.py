@@ -1,5 +1,5 @@
-from app.models.omtg.relationship import OMTGRelationship
-from app.models.omtg.cardinality import OMTGCardinality
+from app.models.relationship import OMTGRelationship
+from app.models.cardinality import OMTGCardinality
 
 class OMTGConventionalRelationship(OMTGRelationship):
     """

@@ -1,58 +1,100 @@
-# Models
+# OMTG Model Classes
 
-This directory contains the data model classes that represent OMT-G (Object Modeling Technique for Geographic Applications) conceptual model elements.
+This directory contains the specific classes that implement the OMT-G (Object Modeling Technique for Geographic Applications) model.
 
 ## Overview
 
-The models represent the structural components of an OMT-G schema, including classes, attributes, and relationships. These are used throughout the application to represent the conceptual model in memory, allowing for conversion to various SQL implementations.
+OMT-G is a conceptual data model based on the Object Modeling Technique (OMT) with extensions for geographic applications. It provides constructs for modeling conventional (non-spatial) classes as well as different types of spatial classes and relationships.
 
-## Structure
+## Class Descriptions
 
-### `omtg/` Directory
+### `__init__.py`
 
-This subdirectory contains all the specific model classes for OMT-G elements:
+Provides package exports to make imports cleaner throughout the application.
 
-* `__init__.py` - Package exports for easy imports
-* `attribute.py` - Represents class attributes with types and constraints
-* `cardinality.py` - Represents relationship cardinalities (1:1, 1:n, n:m)
-* `class_model.py` - Represents classes in OMT-G (conventional and spatial)
-* `schema.py` - The top-level container that holds all classes and relationships
-* `relationship.py` - Base class for all relationship types
+### `attribute.py`
 
-#### Relationship Types
+Implements the `OMTGAttribute` class, which represents an attribute in a class:
+- Name and data type
+- Constraints (primary key, not null)
+- Size properties (length, scale)
+- Default values
+- Domain values (enumeration)
 
-Various specialized relationship classes inherit from the base `relationship.py`:
+### `cardinality.py`
 
-* `conventional_relationship.py` - Standard relationships with cardinalities
-* `topological_relationship.py` - Spatial relationships with topological constraints
-* `generalization.py` - Inheritance hierarchies between classes
-* `conventional_generalization.py` - Standard generalization
-* `conceptual_generalization.py` - Specialized generalization for conceptual differences
-* `aggregation.py` - Whole-part relationships
-* `network.py` - Network relationships between nodes and arcs
-* `user_restriction.py` - Custom spatial restrictions defined by users
+Implements the `OMTGCardinality` class, which represents the cardinality of a relationship:
+- Minimum and maximum values
+- Convenience methods to check for common cardinalities (1:1, 1:n, n:m)
 
-## Key Concepts
+### `class_model.py`
 
-### OMTGSchema
+Implements the `OMTGClass` class, which represents a class in the OMT-G model:
+- Name and type (conventional or spatial)
+- Collection of attributes
+- Methods to identify primary keys
+- Methods to determine class type (conventional, spatial, tesselation, etc.)
 
-This is the root class that contains all elements of an OMT-G schema, including classes and relationships. It provides methods to access classes and relationships, as well as to identify specific patterns like classes in generalization hierarchies.
+### `schema.py`
 
-### OMTGClass
+Implements the `OMTGSchema` class, which is the top-level container:
+- Collections of classes and relationships
+- Methods to access classes by name
+- Methods to identify classes with specific characteristics (in generalizations, etc.)
+- Methods to query relationships by type
 
-Represents a class in the OMT-G model, which can be either conventional (non-spatial) or one of several spatial types (point, line, polygon, etc.). It contains attributes and has methods to identify its characteristics.
+### `relationship.py`
 
-### OMTGAttribute
+Implements the base `OMTGRelationship` class that all specific relationship types extend:
+- Basic relationship properties
+- Type identification methods
 
-Represents an attribute of a class, including its name, type, constraints (primary key, not null), and other properties like length and scale for numeric types.
+### `conventional_relationship.py`
 
-### Relationships
+Implements the `OMTGConventionalRelationship` class for standard relationships:
+- Class references with cardinalities
+- Relationship name
+- Methods to identify cardinality patterns
 
-Various relationship types connect classes in different ways:
-- Conventional relationships with cardinalities
-- Topological relationships for spatial constraints
-- Generalizations for inheritance hierarchies
-- Aggregations for composite structures
-- Networks for connecting nodes via arcs
+### `topological_relationship.py`
 
-Each relationship type has its own properties and methods to support SQL generation. 
+Implements the `OMTGTopologicalRelationship` class for spatial relationships:
+- Spatial relations (contains, touches, overlaps, etc.)
+- Optional distance constraint
+- Methods to check spatial relation types
+
+### `generalization.py`
+
+Base class for generalization relationships with common functionality.
+
+### `conventional_generalization.py`
+
+Implements the `OMTGConventionalGeneralization` class:
+- Superclass and subclasses
+- Participation constraints (total/partial)
+- Disjointness constraints (disjoint/overlapping)
+
+### `conceptual_generalization.py`
+
+Implements the `OMTGConceptualGeneralization` class:
+- Similar to conventional generalization
+- Additional scale/shape distinction
+
+### `aggregation.py`
+
+Implements both conventional and spatial aggregation classes:
+- `OMTGConventionalAggregation` for non-spatial whole-part relationships
+- `OMTGSpatialAggregation` for spatial whole-part relationships
+
+### `network.py`
+
+Implements the `OMTGNetwork` class:
+- Relationships between nodes and arcs in a network
+- Network name and connected classes
+
+### `user_restriction.py`
+
+Implements the `OMTGUserRestriction` class:
+- Custom spatial constraints between classes
+- Boolean indicator of whether the relation can occur
+- Associated spatial relations 

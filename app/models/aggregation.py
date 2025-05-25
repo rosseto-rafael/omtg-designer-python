@@ -1,4 +1,4 @@
-from app.models.omtg.relationship import OMTGRelationship
+from app.models.relationship import OMTGRelationship
 
 class OMTGConventionalAggregation(OMTGRelationship):
     """
