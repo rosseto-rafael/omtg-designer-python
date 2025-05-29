@@ -116,14 +116,13 @@ Converts an OMT-G XML document to PostGIS SQL scripts and returns them as a ZIP 
 omtg-python/
 ├── app/                         # Main application package
 │   ├── __init__.py              # Flask application initialization
-│   ├── models/                  # Data models
-│   │   └── omtg/                # OMTG data models
-│   │       ├── attribute.py     # Attribute model
-│   │       ├── cardinality.py   # Cardinality model
-│   │       ├── class_model.py   # Class model
-│   │       ├── schema.py        # Schema model
-│   │       ├── relationship.py  # Base relationship model
-│   │       └── ...              # Other specialized models
+│   ├── models/                  # OMTG Data models
+│   │   ├── attribute.py         # Attribute model
+│   │   ├── cardinality.py       # Cardinality model
+│   │   ├── class_model.py       # Class model
+│   │   ├── schema.py            # Schema model
+│   │   ├── relationship.py      # Base relationship model
+│   │   └── ...                  # Other specialized models
 │   ├── routes/                  # API route definitions
 │   │   └── omtg_routes.py       # API endpoints
 │   ├── services/                # Business logic services
@@ -166,10 +165,6 @@ The models represent the structural components of the OMT-G conceptual model:
 - `XMLParser`: Parses XML documents into OMTG model objects
 - `XMLValidator`: Validates XML against the OMT-G schema
 - `ZipUtil`: Creates ZIP files for SQL script delivery
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
 
 ## License
 
