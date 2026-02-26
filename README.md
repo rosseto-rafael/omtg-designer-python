@@ -1,171 +1,51 @@
-# OMTG Designer - Python Backend
+OMT-G Designer
+==============
 
-This is the Python backend for the OMTG Designer application, which provides services for converting OMT-G conceptual models to SQL scripts for Oracle and PostGIS databases.
+[OMT-G Designer](http://www.aqui.io/omtg/) is an online diagramming application for the design of geographic database systems and applications based on OMT-G, an object-oriented data model for geographic applications. It aims to increase the practical and academic uses of this data model, by providing an open and platform-independent modeling resource. [2]
 
-## Overview
+The tool provides various consistency checks on the integrity of the schema, and includes a function that maps OMT-G geographic conceptual schemas into physical schemas of PostgreSQL/PostGIS and Oracle Spatial, including the necessary spatial integrity constraints. 
 
-The OMTG Designer Python backend is a Flask-based web application that handles OMT-G (Object Modeling Technique for Geographic Applications) models. It allows users to validate their models and convert them into database implementation scripts for both Oracle and PostGIS spatial databases.
 
-Key features:
-- XML validation for OMT-G models against the schema
-- Converting OMT-G models to Oracle SQL scripts
-- Converting OMT-G models to PostGIS SQL scripts
-- REST API for integration with frontend applications
+OMT-G Designer is currently running under the link: http://www.aqui.io/omtg/
 
-## Architecture
 
-The application follows a layered architecture:
 
-1. **Routes Layer**: API endpoints that handle HTTP requests and responses
-2. **Services Layer**: Core business logic for validation and SQL script generation
-3. **Models Layer**: Data structures representing OMT-G elements
-4. **Utils Layer**: Helper utilities for XML parsing, validation, and file handling
+OMT-G Model
+-----------
 
-## Requirements
+The [OMT-G (Object Modeling Technique for Geographic Applications)](http://homepages.dcc.ufmg.br/~clodoveu/DocuWiki/doku.php?id=omtg) is an object oriented data model for the design of geographic applications and geographic database systems. It provides primitives for modeling the geometric shape and location of geographic objects, supporting spatial and topological relationships, "whole-part" structures, networks, and multiple representations of objects and spatial relationships. The OMT-G data model reduces the distance between the conceptual project and the physical implementation of geographic applications, by allowing a more precise definition of the required objects, operations and visualization parameters. [1]
 
-- Python 3.8+
-- Flask
-- Flask-CORS
-- defusedxml
-- xmlschema
 
-## Installation
 
-1. Clone the repository
-2. Install the required packages:
+## Docker Deployment
+
+The application can be deployed using Docker:
 
 ```bash
-pip install -r requirements.txt
+docker-compose up -d
 ```
 
-## Running the Application
+Access the application at: `http://localhost:8080`
 
-```bash
-python run.py
-```
+### Requirements
 
-The application will start on port 8080 by default.
+- Docker (version 20.10+)
+- Docker Compose (version 2.0+)
 
-## Running with Docker
 
-### Using Docker Compose (Recommended)
 
-```bash
-docker-compose up
-```
+License and Copyright
+---------------------
 
-The application will be available at http://localhost:8080
+OMT-G Designer is released under a [MIT license](LICENSE).
 
-### Using Docker directly
+Copyright (c) 2013 Luís Eduardo Oliveira Lizardo.
 
-```bash
-docker build -t omtg-designer .
-docker run -p 8080:8080 omtg-designer
-```
 
-The application will be available at http://localhost:8080
 
-## API Endpoints
+References
+----------
 
-### XML Validation
+[1] K. A. V. Borges, C. A. Davis Jr., and A. H. F. Laender. OMT-G: an object-oriented data model for geographic applications. GeoInformatica, 5(3):221–260, 2001.
 
-```
-POST /XMLImporter
-```
-
-Validates an OMT-G XML document against the schema.
-
-**Request Body**: Raw XML content of the OMT-G model
-**Response**: JSON with validation status
-  - Status 202: Valid XML
-  - Status 400: Invalid XML
-
-Example response:
-```json
-{
-  "valid": true,
-  "message": "Valid XML document"
-}
-```
-
-### Oracle SQL Generation
-
-```
-POST /omtg2sql
-```
-
-Converts an OMT-G XML document to Oracle SQL scripts and returns them as a ZIP file.
-
-**Request Body**: Raw XML content of the OMT-G model
-**Response**: ZIP file containing SQL scripts
-
-### PostGIS SQL Generation
-
-```
-POST /omtg2postgis
-```
-
-Converts an OMT-G XML document to PostGIS SQL scripts and returns them as a ZIP file.
-
-**Request Body**: Raw XML content of the OMT-G model
-**Response**: ZIP file containing SQL scripts
-
-## Project Structure
-
-```
-omtg-python/
-├── app/                         # Main application package
-│   ├── __init__.py              # Flask application initialization
-│   ├── models/                  # OMTG Data models
-│   │   ├── attribute.py         # Attribute model
-│   │   ├── cardinality.py       # Cardinality model
-│   │   ├── class_model.py       # Class model
-│   │   ├── schema.py            # Schema model
-│   │   ├── relationship.py      # Base relationship model
-│   │   └── ...                  # Other specialized models
-│   ├── routes/                  # API route definitions
-│   │   └── omtg_routes.py       # API endpoints
-│   ├── services/                # Business logic services
-│   │   ├── omtg2sql_service.py       # Oracle SQL generation
-│   │   ├── omtg2postgis_service.py   # PostGIS SQL generation
-│   │   └── xml_importer_service.py   # XML validation
-│   ├── utils/                   # Utility functions
-│   │   ├── xml_parser.py        # XML parsing utilities
-│   │   ├── xml_validator.py     # XML validation utilities
-│   │   └── zip_util.py          # ZIP file creation utilities
-│   └── resources/               # Static resources
-│       └── omtg-schema-template.xsd  # XML schema for validation
-├── run.py                       # Application entry point
-├── requirements.txt             # Python dependencies
-├── Dockerfile                   # Docker configuration
-├── docker-compose.yml           # Docker Compose configuration
-└── README.md                    # Project documentation
-```
-
-## Key Components
-
-### Models Layer
-The models represent the structural components of the OMT-G conceptual model:
-- `OMTGSchema`: Top-level container for all classes and relationships
-- `OMTGClass`: Represents a conventional or spatial class in the schema
-- `OMTGAttribute`: Class attributes with their types and constraints
-- Various relationship types:
-  - `OMTGConventionalRelationship`: Standard relationships with cardinalities
-  - `OMTGTopologicalRelationship`: Spatial relationships with topological constraints
-  - `OMTGGeneralization`: Inheritance hierarchies
-  - `OMTGAggregation`: Whole-part relationships
-  - `OMTGNetwork`: Network structures with nodes and arcs
-
-### Services Layer
-- `XMLImporterService`: Handles XML validation against the schema
-- `OMTG2SQLService`: Generates Oracle SQL scripts from OMT-G models
-- `OMTG2PostgisService`: Generates PostGIS SQL scripts from OMT-G models
-
-### Utils Layer
-- `XMLParser`: Parses XML documents into OMTG model objects
-- `XMLValidator`: Validates XML against the OMT-G schema
-- `ZipUtil`: Creates ZIP files for SQL script delivery
-
-## License
-
-This project is released under the MIT License. 
+[2] L. E. O. Lizardo and C. A. Davis Jr. OMT-G Designer: a web tool for modeling geographic databases in OMT-G. In Advances in Conceptual Modeling: 33rd International Conference on ConceptualModeling, ER 2014, volume 8823 of Lecture Notes in Computer Science, pages 228–233. Springer International Publishing, 2014.
