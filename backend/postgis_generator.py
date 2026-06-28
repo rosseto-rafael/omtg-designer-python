@@ -329,17 +329,30 @@ class PostgisDDLWriter(SQLWriter):
     def _append_columns(self, columns_name, columns_type, length, scale,
                         not_null_columns, default_columns, spatial_type,
                         size_columns, number_primary_keys, has_domain):
+        geom_type = OMTG2PostgisMapper.map_class_type(spatial_type)
+        has_spatial_column = (
+            not spatial_type.lower() == 'conventional' and bool(geom_type))
+        has_following_content = (
+            has_spatial_column or number_primary_keys > 0 or has_domain)
+
+        last_column_index = -1
+        for i in range(len(columns_name) - 1, -1, -1):
+            if size_columns[i] is None or size_columns[i] == '1':
+                last_column_index = i
+                break
+
         for i in range(len(columns_name)):
             if size_columns[i] is None or size_columns[i] == '1':
+                needs_comma = (i != last_column_index) or has_following_content
                 self._append_column(
                     columns_name[i],
                     OMTG2PostgisMapper.map_attribute_type(
                         columns_type[i], length[i], scale[i]),
                     default_columns[i],
-                    not_null_columns[i])
+                    not_null_columns[i],
+                    has_comma=needs_comma)
 
-        geom_type = OMTG2PostgisMapper.map_class_type(spatial_type)
-        if not spatial_type.lower() == 'conventional' and geom_type:
+        if has_spatial_column:
             has_more = number_primary_keys > 0 or has_domain
             self._append_column("geom", geom_type, has_comma=has_more)
 
@@ -612,9 +625,11 @@ class PostgisOnLineConstraintsWriter(SQLWriter):
         for i in range(len(subclasses_table_names)):
             if subclasses_table_names[i].lower() != subclass_table_name.lower():
                 select = (
-                    "    SELECT COUNT(*) INTO n\n"
-                    "      FROM <SUBCLASSES_TABLE_NAMES>\n"
-                    "      WHERE <DISJOINT_CONDITION>;\n"
+                    "    SELECT EXISTS (\n"
+                    "        SELECT 1\n"
+                    "        FROM <SUBCLASSES_TABLE_NAMES>\n"
+                    "        WHERE <DISJOINT_CONDITION>\n"
+                    "    ) INTO n;\n"
                 )
                 select = replace(
                     select, self._SUBCLASSES_TABLE_NAMES,
@@ -630,7 +645,7 @@ class PostgisOnLineConstraintsWriter(SQLWriter):
                 args_clause = (", " + keys_args) if keys_args else ""
 
                 raise_block = (
-                    "    IF n >= 1 THEN\n"
+                    "    IF n THEN\n"
                     f"      RAISE EXCEPTION 'Disjoint constraint of "
                     f"generalization on table {subclass_table_name} "
                     f"{keys_format}is violated'"

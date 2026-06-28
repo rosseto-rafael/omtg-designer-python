@@ -167,9 +167,11 @@ class AstPostgisDDLWriter(SQLWriter):
     # Private helpers                                                      #
     # ------------------------------------------------------------------ #
 
-    def _append_column(self, name, col_type, default_val, not_null):
-        """Regular column definition – always followed by a comma."""
-        self._append_column_core(name, col_type, default_val, not_null, None, True)
+    def _append_column(self, name, col_type, default_val, not_null,
+                       has_comma=True):
+        """Regular column definition – comma is caller-controlled."""
+        self._append_column_core(name, col_type, default_val, not_null, None,
+                                 has_comma)
 
     def _append_column_simple(self, name, col_type, has_comma):
         """Column with no default / not-null; comma is caller-controlled."""
@@ -214,16 +216,28 @@ class AstPostgisDDLWriter(SQLWriter):
     def _append_columns(self, columns_name, columns_type, length, scale,
                          not_null_columns, default_columns, spatial_type,
                          size_columns, num_pks, has_domain):
+        ast_type = _SPATIAL_TYPE_MAP.get(spatial_type, "")
+        has_spatial_column = (
+            spatial_type.lower() != "conventional" and ast_type != "")
+        has_following_content = (
+            has_spatial_column or num_pks > 0 or has_domain)
+
+        last_column_index = -1
+        for i in range(len(columns_name) - 1, -1, -1):
+            if size_columns[i] is None or str(size_columns[i]) == "1":
+                last_column_index = i
+                break
+
         for i in range(len(columns_name)):
             if size_columns[i] is None or str(size_columns[i]) == "1":
                 mapped = OMTG2AstPostgisMapper.map_attribute_type(
                     columns_type[i], length[i], scale[i])
+                needs_comma = (i != last_column_index) or has_following_content
                 self._append_column(
                     columns_name[i], mapped,
-                    default_columns[i], not_null_columns[i])
+                    default_columns[i], not_null_columns[i], needs_comma)
 
-        ast_type = _SPATIAL_TYPE_MAP.get(spatial_type, "")
-        if spatial_type.lower() != "conventional":
+        if has_spatial_column:
             self._append_column_simple(
                 "geom", ast_type, num_pks > 0 or has_domain)
 
