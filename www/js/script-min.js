@@ -76,7 +76,7 @@ $(function () {
 	
 	// Initialize Backbone views.
 	app.bodyView = new app.BodyView();
-	app.navbarView = new app.NavbarView({el: $('#navbar')});
+	app.navbarView = new app.NavbarView({el: $('#main-navbar')});
 	app.toolboxesView = new app.ToolboxesView({el: $('#section-sidebar'), model: app.toolboxes});
 	app.canvasView = new app.CanvasView({el: '#canvas', model: app.canvas});
 });
@@ -267,13 +267,15 @@ $(function () {
 				snapToGrid : 10,
 				clipboard : null,
 				undoManager : new app.UndoManager(),
+				projectName : '',
 			}; 
 		},
 		
 		toXML : function() {
-						
+			var projectName = this.get('projectName') || '';
 			var xml = '<?xml version="1.0" encoding="UTF-8"?>'
 				+ '<omtg-conceptual-schema xsi:noNamespaceSchemaLocation="omtg-schema-template.xsd" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+				+ '<project-name>' + projectName + '</project-name>'
 				+ this.get('diagrams').toXML()
 				+ this.connectionsToXML()
 				+ '</omtg-conceptual-schema>';
@@ -442,6 +444,7 @@ $(function () {
 	});
 
 })();
+
 (function() {
 	'use strict';
 
@@ -541,7 +544,9 @@ $(function () {
 	
 	app.omtg.Diagrams = Backbone.Collection.extend({
 		model : app.omtg.Diagram,
-				
+
+		_multiSelecting: false,
+
 		initialize: function() {	       
 	        this.listenTo(this, 'change:selected', this.propagate_selected);
 	    },
@@ -568,7 +573,7 @@ $(function () {
 		},
 	    
 	    propagate_selected: function(p) { 
-    	
+	    	if (this._multiSelecting) return;
 	    	if(!p.get('selected'))
 	            return;
 	        this.each(function(m) {
@@ -580,6 +585,20 @@ $(function () {
 	    unselectAll: function(){ 
 	    	this.each(function(m) {
 	    		m.set({ selected: false }, { silent: false });
+	    	});
+	    },
+
+	    selectMultiple: function(models) {
+	    	this._multiSelecting = true;
+	    	this.each(function(m) {
+	    		m.set({ selected: false }, { silent: true });
+	    	});
+	    	for (var i = 0; i < models.length; i++) {
+	    		models[i].set({ selected: true }, { silent: true });
+	    	}
+	    	this._multiSelecting = false;
+	    	this.each(function(m) {
+	    		m.trigger('change', m);
 	    	});
 	    },
 		
@@ -610,6 +629,7 @@ $(function () {
 
 })();
 	
+
 (function() {
 	'use strict';
 
@@ -918,6 +938,8 @@ $(function () {
 			
             if (this.doubleclicked) {
                 this.doubleclicked = false; 
+            } else if (app._wasDragging) {
+            	app._wasDragging = false;
             } else {            	
             	this.model.toggleSelected();
             }
@@ -994,6 +1016,7 @@ $(function () {
 	});
 
 })(jQuery);
+
 (function($) {
 	'use strict';
 
@@ -1685,24 +1708,135 @@ $(function () {
 (function($) {
 	'use strict';
 
-	// Canvas View
-	// ----------
-
 	app.NavbarView = Backbone.View.extend({
 
 		events : {
 			'click #btnImportXML' : 'importXML',
 			'click #btnExportXML' : 'exportXML',
-			'click #btnExportSQL' : 'exportSQL',
-			'click #btnExportAstPostgis' : 'exportAstPostgis',
-			'click #btnExportPostgis' : 'exportPostgis',
+			'click .js-export-sql' : 'exportSQL',
+			'click .js-export-astpostgis' : 'exportAstPostgis',
+			'click .js-export-postgis' : 'exportPostgis',
 			'click #btnPrint' : 'print',
 			'click #btnAbout' : 'showAbout',
+			'input #projectNameInput' : 'onProjectNameInput',
+			'blur #projectNameInput' : 'onProjectNameBlur',
+			'keydown #projectNameInput' : 'onProjectNameKeydown',
 			
 			'change #tgglGrid': 'changeGrid',
 			'change #tgglShadow': 'changeDiagramShadow',
 			'change #tgglSnapToGrid': 'changeSnapToGrid',
 			'click #dropSettings' : 'dropSettingsClick',
+		},
+
+		initialize : function() {
+			var self = this;
+			this._fitNavbar = _.bind(this._fitNavbar, this);
+			$(window).on('resize', _.debounce(this._fitNavbar, 100));
+			$(window).on('load', this._fitNavbar);
+			// Run once after the current render/layout pass settles.
+			_.defer(this._fitNavbar);
+		},
+
+		// Progressive (priority) navigation: collapse the navbar content in
+		// stages as the viewport shrinks, instead of letting it wrap onto a
+		// second line.
+		//   1. full     – every item visible on a single line
+		//   2. merged    – the three SQL exports collapse into one dropdown
+		//   3. collapsed – everything moves into the hamburger menu
+		_fitNavbar : function() {
+			var $nav = this.$el;
+			$nav.removeClass('nav-merged nav-collapsed');
+
+			// Below the standard navbar breakpoint always use the hamburger.
+			if (window.innerWidth < 768) {
+				$nav.addClass('nav-merged nav-collapsed');
+				return;
+			}
+
+			if (this._isNavbarWrapped()) {
+				$nav.addClass('nav-merged');
+				if (this._isNavbarWrapped()) {
+					$nav.addClass('nav-collapsed');
+				}
+			}
+		},
+
+		_isNavbarWrapped : function() {
+			var header = this.$el.find('.navbar-header')[0];
+			var left = this.$el.find('.navbar-left')[0];
+			var right = this.$el.find('.navbar-right')[0];
+			if (!header) {
+				return false;
+			}
+			// Use viewport coordinates (getBoundingClientRect) so the test is
+			// not affected by offsetParent quirks.
+			var headerRect = header.getBoundingClientRect();
+			var threshold = (headerRect.height || 50) * 0.5;
+			var leftRect = left && left.getBoundingClientRect();
+			// The menu dropped below the brand (no room beside it)...
+			if (leftRect && (leftRect.top - headerRect.top > threshold)) {
+				return true;
+			}
+			// ...or the right-aligned group dropped below the left group.
+			if (leftRect && right) {
+				var rightRect = right.getBoundingClientRect();
+				if (rightRect.top - leftRect.top > threshold) {
+					return true;
+				}
+			}
+			return false;
+		},
+
+		onProjectNameInput : function() {
+			var name = $('#projectNameInput').val().trim();
+			app.canvas.set('projectName', name);
+			document.title = name ? name + ' \u2013 OMT-G Designer' : 'OMT-G Designer';
+		},
+
+		onProjectNameBlur : function() {
+			var name = $('#projectNameInput').val().trim();
+			$('#projectNameInput').val(name);
+			app.canvas.set('projectName', name);
+			document.title = name ? name + ' \u2013 OMT-G Designer' : 'OMT-G Designer';
+		},
+
+		onProjectNameKeydown : function(e) {
+			if (e.which === ENTER_KEY) {
+				$('#projectNameInput').blur();
+			}
+		},
+
+		_ensureProjectName : function() {
+			var name = app.canvas.get('projectName');
+			if (!name) {
+				name = prompt('Enter a project name before exporting:', '');
+				if (name === null) return null;
+				name = name.trim() || 'Untitled-Project';
+				app.canvas.set('projectName', name);
+				$('#projectNameInput').val(name);
+				document.title = name + ' \u2013 OMT-G Designer';
+			}
+			return name;
+		},
+
+		_sanitizeForFileName : function(name) {
+			return name.replace(/[^a-zA-Z0-9_-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+		},
+
+		_getTimestamp : function() {
+			var now = new Date();
+			var pad = function(n) { return n < 10 ? '0' + n : '' + n; };
+			return now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate())
+				+ '-' + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds());
+		},
+
+		_buildFileName : function(projectName, dbName, extension) {
+			var safeName = this._sanitizeForFileName(projectName);
+			var ts = this._getTimestamp();
+			if (dbName) {
+				return 'OMTG-' + safeName + '-' + dbName + '-' + ts + '.' + extension;
+			}
+			return 'OMTG-' + safeName + '-' + ts + '.' + extension;
 		},
 
 		importXML : function() {
@@ -1720,15 +1854,15 @@ $(function () {
 				alert(app.msgs.EMPTY_PROJECT);
 				return;
 			}
+
+			var projectName = this._ensureProjectName();
+			if (!projectName) return;
+			var fileName = this._buildFileName(projectName, null, 'xml');
 			
 			app.plumb.doWhileSuspended(function(){				
-				
 				var xml = app.canvas.toXML();
-			
 				var blob = new Blob([xml]);
-
-				saveAs(blob, "OMTG.xml");
-				
+				saveAs(blob, fileName);
 			}, false);
 		},	
 		
@@ -1738,9 +1872,12 @@ $(function () {
 				alert(app.msgs.EMPTY_PROJECT);
 				return;
 			}
+
+			var projectName = this._ensureProjectName();
+			if (!projectName) return;
+			var fileName = this._buildFileName(projectName, 'Oracle', 'zip');
 			
 			app.plumb.doWhileSuspended(function(){				
-
 				var xml = app.canvas.toXML();
 				var xhr = new XMLHttpRequest();
 				
@@ -1751,7 +1888,6 @@ $(function () {
 				xhr.onreadystatechange = function() {
 				    if (xhr.readyState == 4 && xhr.status == 200) {				  
 				        var blob = new Blob([xhr.response], {type: "octet/stream"});
-				        var fileName = "OMTG-Oracle.zip";
 				        saveAs(blob, fileName);
 				    }
 				}
@@ -1768,9 +1904,12 @@ $(function () {
 				alert(app.msgs.EMPTY_PROJECT);
 				return;
 			}
+
+			var projectName = this._ensureProjectName();
+			if (!projectName) return;
+			var fileName = this._buildFileName(projectName, 'AstPostgis', 'zip');
 			
 			app.plumb.doWhileSuspended(function(){				
-
 				var xml = app.canvas.toXML();
 				var xhr = new XMLHttpRequest();
 				
@@ -1781,7 +1920,6 @@ $(function () {
 				xhr.onreadystatechange = function() {
 				    if (xhr.readyState == 4 && xhr.status == 200) {				  
 				        var blob = new Blob([xhr.response], {type: "octet/stream"});
-				        var fileName = "OMTG-AstPostgis.zip";
 				        saveAs(blob, fileName);
 				    }
 				}
@@ -1798,9 +1936,12 @@ $(function () {
 				alert(app.msgs.EMPTY_PROJECT);
 				return;
 			}
+
+			var projectName = this._ensureProjectName();
+			if (!projectName) return;
+			var fileName = this._buildFileName(projectName, 'PostGIS', 'zip');
 			
 			app.plumb.doWhileSuspended(function(){				
-
 				var xml = app.canvas.toXML();
 				var xhr = new XMLHttpRequest();
 				
@@ -1811,7 +1952,6 @@ $(function () {
 				xhr.onreadystatechange = function() {
 				    if (xhr.readyState == 4 && xhr.status == 200) {				  
 				        var blob = new Blob([xhr.response], {type: "octet/stream"});
-				        var fileName = "OMTG-PostGIS.zip";
 				        saveAs(blob, fileName);
 				    }
 				}
@@ -1820,7 +1960,7 @@ $(function () {
 				xhr.send(xml);
 
 			}, false);
-		},
+		},	
 		
 		print : function() {
 			app.canvasView.print();
@@ -1860,6 +2000,7 @@ $(function () {
 	});
 
 })(jQuery);
+
 (function($) {
 	'use strict';
 
@@ -1870,7 +2011,7 @@ $(function () {
 		
 		events : {
 			'click' : 'clicked',
-			
+			'mousedown' : 'onMouseDown',
 			'contextmenu' : 'openContextMenu'
 		},
 
@@ -1881,6 +2022,10 @@ $(function () {
 			this.listenTo(this.model, 'change:grid', this.toggleGrid);
 			this.listenTo(this.model, 'change:diagramShadow', this.toggleDiagramShadow);
 			this.listenTo(this.model, 'updateHistory', this.updateHistory);
+
+			this._rubberBand = null;
+			this._$selRect = null;
+			this._didRubberBand = false;
 		},
 		
 		clearCanvas : function() {
@@ -1921,6 +2066,11 @@ $(function () {
 		
 		clicked : function(event) { 
 		
+			if (this._didRubberBand) {
+				this._didRubberBand = false;
+				return;
+			}
+
 			if (event && event.target && !$(event.target).is('.canvas')) 
 				return;
 
@@ -1942,6 +2092,98 @@ $(function () {
 			}
 			
 			this.model.get('diagrams').unselectAll();
+		},
+
+		onMouseDown : function(event) {
+			if (event.which !== 1) return;
+			if (!$(event.target).is('.canvas')) return;
+			if (this.model.get('activeTool')) return;
+
+			var rect = this.$el[0].getBoundingClientRect();
+			this._rubberBand = {
+				startX: event.clientX - rect.left,
+				startY: event.clientY - rect.top,
+				active: false
+			};
+
+			var self = this;
+			this._onDocMouseMove = function(e) { self._rubberBandMove(e); };
+			this._onDocMouseUp = function(e) { self._rubberBandEnd(e); };
+			$(document).on('mousemove', this._onDocMouseMove);
+			$(document).on('mouseup', this._onDocMouseUp);
+
+			event.preventDefault();
+		},
+
+		_rubberBandMove : function(event) {
+			if (!this._rubberBand) return;
+
+			var rect = this.$el[0].getBoundingClientRect();
+			var curX = event.clientX - rect.left;
+			var curY = event.clientY - rect.top;
+
+			var dx = Math.abs(curX - this._rubberBand.startX);
+			var dy = Math.abs(curY - this._rubberBand.startY);
+
+			if (!this._rubberBand.active && (dx > 4 || dy > 4)) {
+				this._rubberBand.active = true;
+				this._$selRect = $('<div class="selection-rectangle"></div>');
+				this.$el.append(this._$selRect);
+			}
+
+			if (this._rubberBand.active) {
+				this._$selRect.css({
+					left: Math.min(this._rubberBand.startX, curX) + 'px',
+					top: Math.min(this._rubberBand.startY, curY) + 'px',
+					width: dx + 'px',
+					height: dy + 'px'
+				});
+			}
+		},
+
+		_rubberBandEnd : function(event) {
+			$(document).off('mousemove', this._onDocMouseMove);
+			$(document).off('mouseup', this._onDocMouseUp);
+
+			if (!this._rubberBand) return;
+
+			if (this._rubberBand.active) {
+				this._didRubberBand = true;
+
+				var rect = this.$el[0].getBoundingClientRect();
+				var endX = event.clientX - rect.left;
+				var endY = event.clientY - rect.top;
+
+				var selLeft = Math.min(this._rubberBand.startX, endX);
+				var selTop = Math.min(this._rubberBand.startY, endY);
+				var selRight = Math.max(this._rubberBand.startX, endX);
+				var selBottom = Math.max(this._rubberBand.startY, endY);
+
+				var selected = [];
+				this.model.get('diagrams').each(function(diagram) {
+					var $el = $('#' + diagram.get('id'));
+					if ($el.length === 0) return;
+					var pos = $el.position();
+					var dLeft = pos.left;
+					var dTop = pos.top;
+					var dRight = dLeft + $el.outerWidth();
+					var dBottom = dTop + $el.outerHeight();
+
+					if (dRight >= selLeft && dLeft <= selRight &&
+						dBottom >= selTop && dTop <= selBottom) {
+						selected.push(diagram);
+					}
+				});
+
+				this.model.get('diagrams').selectMultiple(selected);
+
+				if (this._$selRect) {
+					this._$selRect.remove();
+					this._$selRect = null;
+				}
+			}
+
+			this._rubberBand = null;
 		},
 
 		setCursor : function() {			
@@ -1991,10 +2233,74 @@ $(function () {
 			app.plumb.draggable(dObject, {
 				containment : '#canvas',
 				scroll : true,
-				drag:function(e,ui) {
-					// TODO: remove this drag function and repaint for performance reasons
-					if($(".cartographic-square").length > 0)
+				start: function() {
+					app._wasDragging = false;
+					var draggedId = dObject.id;
+					var selected = app.canvas.get('diagrams').getSelected();
+					var isInSelection = false;
+					for (var i = 0; i < selected.length; i++) {
+						if (selected[i].get('id') === draggedId) {
+							isInSelection = true;
+							break;
+						}
+					}
+					if (isInSelection && selected.length > 1) {
+						var $d = $(dObject);
+						app._groupDrag = {
+							draggedId: draggedId,
+							startLeft: $d.position().left,
+							startTop: $d.position().top,
+							others: []
+						};
+						for (var i = 0; i < selected.length; i++) {
+							var sid = selected[i].get('id');
+							if (sid !== draggedId) {
+								var $s = $('#' + sid);
+								app._groupDrag.others.push({
+									id: sid,
+									startLeft: $s.position().left,
+									startTop: $s.position().top
+								});
+							}
+						}
+					} else {
+						app._groupDrag = null;
+					}
+				},
+				drag: function() {
+					app._wasDragging = true;
+					if (app._groupDrag) {
+						var $d = $(dObject);
+						var dx = $d.position().left - app._groupDrag.startLeft;
+						var dy = $d.position().top - app._groupDrag.startTop;
+						for (var i = 0; i < app._groupDrag.others.length; i++) {
+							var o = app._groupDrag.others[i];
+							$('#' + o.id).css({
+								left: (o.startLeft + dx) + 'px',
+								top: (o.startTop + dy) + 'px'
+							});
+						}
+					}
+					app.plumb.repaintEverything();
+				},
+				stop: function() {
+					if (app._groupDrag) {
+						var grid = app.canvas.get("snapToGrid");
+						var $d = $(dObject);
+						var dx = $d.position().left - app._groupDrag.startLeft;
+						var dy = $d.position().top - app._groupDrag.startTop;
+						for (var i = 0; i < app._groupDrag.others.length; i++) {
+							var o = app._groupDrag.others[i];
+							var newLeft = Math.round((o.startLeft + dx) / grid) * grid;
+							var newTop = Math.round((o.startTop + dy) / grid) * grid;
+							var model = app.canvas.get('diagrams').findWhere({id: o.id});
+							if (model) {
+								model.set({left: newLeft, top: newTop});
+							}
+						}
 						app.plumb.repaintEverything();
+						app._groupDrag = null;
+					}
 				}
 			});
 			
@@ -2060,6 +2366,7 @@ $(function () {
 	});
 
 })(jQuery);
+
 (function($) {
 	'use strict';
 
@@ -3095,6 +3402,15 @@ app.XMLParser = {
 		var domParser = new DOMParser();
 		var xmlDoc = domParser.parseFromString (xml, "text/xml");
 
+		// Restore project name if present in XML
+		var projectNameEls = xmlDoc.getElementsByTagName("project-name");
+		if (projectNameEls.length > 0 && projectNameEls[0].firstChild) {
+			var name = projectNameEls[0].firstChild.nodeValue;
+			app.canvas.set('projectName', name);
+			$('#projectNameInput').val(name);
+			document.title = name ? name + ' \u2013 OMT-G Designer' : 'OMT-G Designer';
+		}
+
 		// Maps diagrams names into diagrams ids
 		this.diagramMap = {};
 
@@ -3487,3 +3803,4 @@ app.XMLParser = {
 			return "";
 	},
 };
+
